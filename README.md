@@ -1,4 +1,5 @@
-# asciireel
+# Ass-Ki
+
 
 Turn images into coloured ASCII art in your terminal.
 
