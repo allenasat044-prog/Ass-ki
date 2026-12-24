@@ -28,10 +28,10 @@ export function fit(width, height, maxCols, maxRows = Infinity) {
   return { cols, rows: Math.max(1, Math.round(cols * ratio)) };
 }
 
-async function playOnce(input, { cols, rows, fps, color, signal }) {
+async function playOnce(input, { cols, rows, fps, color, mode, signal }) {
   const ff = spawn('ffmpeg', [
     '-v', 'error', '-nostdin', '-i', input,
-    '-vf', `fps=${fps},scale=${cols}:${rows}`,
+    '-vf', `fps=${fps},scale=${cols}:${rows * (mode === 'half' ? 2 : 1)}:flags=lanczos`,
     '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1',
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
   let errors = '';
@@ -43,7 +43,7 @@ async function playOnce(input, { cols, rows, fps, color, signal }) {
   const stop = () => ff.kill('SIGKILL');
   signal?.addEventListener('abort', stop);
 
-  const size = cols * rows * 3;
+  const size = cols * rows * (mode === 'half' ? 2 : 1) * 3;
   let pending = Buffer.alloc(0);
   let index = 0;
   let start;
@@ -57,7 +57,7 @@ async function playOnce(input, { cols, rows, fps, color, signal }) {
         const wait = start + (index++ * 1000) / fps - performance.now();
         if (wait < -1000 / fps) continue; // running late: skip this frame
         if (wait > 0) await sleep(wait);
-        process.stdout.write('\x1b[H' + render(frame, cols, rows, { color }));
+        process.stdout.write('\x1b[H' + render(frame, cols, rows, { color, mode }));
       }
       if (signal?.aborted) break;
     }
@@ -69,13 +69,13 @@ async function playOnce(input, { cols, rows, fps, color, signal }) {
   }
 }
 
-export async function playVideo(input, { width, maxRows, color = true, loop = false, signal } = {}) {
+export async function playVideo(input, { width, maxRows, color = true, mode = 'ascii', loop = true, signal } = {}) {
   const info = await probe(input);
   const grid = fit(info.width, info.height, width, maxRows);
   process.stdout.write('\x1b[?25l\x1b[2J');
   try {
     do {
-      await playOnce(input, { ...grid, fps: info.fps, color, signal });
+      await playOnce(input, { ...grid, fps: info.fps, color, mode, signal });
     } while (loop && !signal?.aborted);
   } finally {
     process.stdout.write('\x1b[0m\x1b[?25h\n');
