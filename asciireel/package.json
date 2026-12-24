@@ -1,0 +1,24 @@
+{
+  "name": "asciireel",
+  "version": "0.2.0",
+  "description": "Turn images, GIFs and videos into coloured ASCII art in your terminal",
+  "type": "module",
+  "bin": {
+    "asciireel": "bin/asciireel.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "scripts": {
+    "dev": "node bin/asciireel.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}
