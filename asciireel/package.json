@@ -1,6 +1,6 @@
 {
   "name": "asciireel",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Turn images, GIFs and videos into coloured ASCII art in your terminal",
   "type": "module",
   "bin": {

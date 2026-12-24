@@ -1,10 +1,10 @@
-# Handoff: asciireel v0.3.0
+# Handoff: asciireel v0.4.0
 
 ## Plan
 1 Playback (done) | 2 Looks: half-block (done), braille, edges, dithering, themes | 3 Sharing: export, URL input, audio | 4 Launch: webcam, browser demo, React component, npm publish
 
 ## Done
-Half-block mode (default with colour), ascii mode, videos loop until Ctrl+C (--once to stop after one), full terminal width, lanczos scaling.
+Quality menu (low = chunky ASCII, medium = 70-char ramp, default; high = half-block) and -q flag, replacing -m. Videos loop until Ctrl+C (--once). src/quality.js holds PRESETS, src/menu.js has select().
 
 ## Used
 Node 20+ ESM, sharp, ffmpeg/ffprobe, node:test.
@@ -13,7 +13,8 @@ Node 20+ ESM, sharp, ffmpeg/ffprobe, node:test.
 - render(rgb, cols, rows, {color, mode}); half needs rows*2 pixel rows
 - imageToAscii(input, {width, color, mode})
 - playVideo(input, {width, maxRows, color, mode, loop, signal})
-- CLI: -w, -m half|ascii, --no-color, --once, -h
+- CLI: -w, -q low|medium|high, --no-color, --once, -h
+- render, imageToAscii, playVideo also accept ramp
 
 ## Next
 Braille, edges, dithering, --theme.

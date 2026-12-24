@@ -23,7 +23,7 @@ function renderHalf(data, width, rows) {
 
 // Pure function: raw RGB pixels -> printable string.
 // 'ascii' needs one pixel per cell, 'half' needs two (stacked).
-export function render(data, width, height, { color = true, mode = 'ascii' } = {}) {
+export function render(data, width, height, { color = true, mode = 'ascii', ramp = RAMP } = {}) {
   if (mode === 'half') return renderHalf(data, width, height);
   const lines = [];
   for (let y = 0; y < height; y++) {
@@ -33,7 +33,7 @@ export function render(data, width, height, { color = true, mode = 'ascii' } = {
       const i = (y * width + x) * 3;
       const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
       const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      const ch = RAMP[Math.round((lum / 255) * (RAMP.length - 1))];
+      const ch = ramp[Math.round((lum / 255) * (ramp.length - 1))];
       if (color) {
         const code = `\x1b[38;2;${r};${g};${b}m`;
         if (code !== last) line += (last = code);
