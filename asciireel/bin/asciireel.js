@@ -1,20 +1,33 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { imageToAscii } from '../src/image.js';
+import { existsSync } from 'node:fs';
+import { parse } from 'node:path';
+import { STILL, imageToAscii } from '../src/image.js';
 import { PRESETS } from '../src/quality.js';
 import { select } from '../src/menu.js';
 import { playVideo } from '../src/video.js';
+import { exportAscii } from '../src/export.js';
 
-const usage = 'Usage: asciireel <image|video|gif> [-w columns] [--no-color] [--once] [-q low|medium|high]';
+const usage = `Usage: asciireel <file> [-q low|medium|high] [-o out.txt|png|jpg|gif]
+       [-w columns] [--seconds 10] [--no-color] [--once]`;
+
+function freeName(input, ext) {
+  const base = `${parse(input).name}-ascii`;
+  let path = `${base}.${ext}`;
+  for (let n = 2; existsSync(path); n++) path = `${base}-${n}.${ext}`;
+  return path;
+}
 
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       width: { type: 'string', short: 'w' },
+      quality: { type: 'string', short: 'q' },
+      output: { type: 'string', short: 'o' },
+      seconds: { type: 'string' },
       'no-color': { type: 'boolean' },
       once: { type: 'boolean' },
-      quality: { type: 'string', short: 'q' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -23,22 +36,46 @@ try {
     process.exit(values.help ? 0 : 1);
   }
   const input = positionals[0];
+  if (!existsSync(input)) throw new Error(`File not found: ${input}`);
+  const still = STILL.test(input);
   const color = !values['no-color'];
+  const interactive = process.stdin.isTTY && process.stdout.isTTY;
   const names = Object.keys(PRESETS).filter((n) => color || PRESETS[n].mode !== 'half');
-  let quality = values.quality;
-  if (!quality && process.stdin.isTTY && process.stdout.isTTY) {
-    const options = names.map((n) => ({ value: n, label: PRESETS[n].label }));
-    quality = await select('Choose quality', options, 1);
+
+  let { quality, output } = values;
+  const asked = !quality && interactive;
+  if (asked) {
+    quality = await select('Choose quality', names.map((n) => ({ value: n, label: PRESETS[n].label })), 1);
     if (!quality) process.exit(0);
   }
   quality ??= 'medium';
   if (!names.includes(quality)) throw new Error(`Quality must be ${names.join(', ')}`);
-  const { mode, ramp, maxWidth = Infinity } = PRESETS[quality];
-  const width = Number(values.width ?? Math.min(process.stdout.columns || 80, maxWidth));
+
+  if (asked && !output) {
+    const choice = await select('What do you want to do?', [
+      { value: 'show', label: still ? 'Show in terminal' : 'Play in terminal' },
+      { value: 'txt', label: 'Save as text (.txt)' },
+      { value: 'png', label: 'Save as PNG' },
+      { value: 'jpg', label: 'Save as JPG' },
+      ...(still ? [] : [{ value: 'gif', label: 'Save as animated GIF' }]),
+    ]);
+    if (!choice) process.exit(0);
+    if (choice !== 'show') output = freeName(input, choice);
+  }
+
+  const { mode, ramp, maxWidth } = PRESETS[quality];
+  const fallback = output ? (maxWidth ?? 100) : Math.min(process.stdout.columns || 80, maxWidth ?? Infinity);
+  const width = Number(values.width ?? fallback);
   if (!Number.isInteger(width) || width < 1 || width > 1000) {
     throw new Error('Width must be a whole number from 1 to 1000');
   }
-  if (/\.(png|jpe?g|webp)$/i.test(input)) {
+  const seconds = Number(values.seconds ?? 10);
+  if (!(seconds > 0 && seconds <= 60)) throw new Error('Seconds must be from 0 to 60');
+
+  if (output) {
+    await exportAscii(input, output, { quality, width, color, seconds });
+    console.log(`Saved ${output}`);
+  } else if (still) {
     console.log(await imageToAscii(input, { width, color, mode, ramp }));
   } else {
     const controller = new AbortController();
@@ -47,6 +84,7 @@ try {
     await playVideo(input, { width, maxRows, color, mode, ramp, loop: !values.once, signal: controller.signal });
   }
 } catch (err) {
-  console.error(`asciireel: ${err.code === 'ENOENT' ? 'ffmpeg not found. Install it with: brew install ffmpeg' : err.message}\n${usage}`);
+  const message = err.code === 'ENOENT' ? 'ffmpeg not found. Install it with: brew install ffmpeg' : err.message;
+  console.error(`asciireel: ${message}\n${usage}`);
   process.exit(1);
 }

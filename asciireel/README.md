@@ -12,3 +12,9 @@ Video and GIF playback needs ffmpeg. Press Ctrl+C to stop.
 Options: `-w <columns>`, `--no-color`, `--once` (videos loop by default), `-q low|medium|high` (without it, a menu appears). Needs Node 20+ and a truecolour terminal for colour.
 
 Roadmap: richer render modes, export, webcam, browser demo.
+
+## Saving
+
+`asciireel photo.jpg -o art.png` or `asciireel clip.mp4 -o art.gif` (first 10 s, change with `--seconds`). Formats: txt, png, jpg, gif.
+
+Inputs: PNG, JPG, WebP, AVIF, TIFF, SVG, BMP, HEIC (macOS), and GIF or video.
