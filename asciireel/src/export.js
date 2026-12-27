@@ -19,7 +19,7 @@ async function atlas(ramp) {
   const text = [...ramp]
     .map((c, i) => `<text x="${i * W + W / 2}" y="12">${esc[c] ?? c}</text>`)
     .join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ramp.length * W}" height="${H}"><rect width="100%" height="100%" fill="#000"/><g fill="#fff" font-family="Menlo, DejaVu Sans Mono, monospace" font-size="13" text-anchor="middle">${text}</g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ramp.length * W}" height="${H}"><rect width="100%" height="100%" fill="#000"/><g fill="#fff" font-family="Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="13" text-anchor="middle">${text}</g></svg>`;
   return sharp(Buffer.from(svg)).extractChannel(0).raw().toBuffer();
 }
 

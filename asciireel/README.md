@@ -13,6 +13,16 @@ Options: `-w <columns>`, `--no-color`, `--once` (videos loop by default), `-q lo
 
 Roadmap: richer render modes, export, webcam, browser demo.
 
+## Install
+
+Needs Node 20+. Video, GIF and sound also need ffmpeg:
+
+- macOS: `brew install ffmpeg`
+- Windows: `winget install ffmpeg`
+- Linux: `sudo apt install ffmpeg`
+
+Then run `npx asciireel clip.mp4` (after the package is published). On Windows use Windows Terminal. HEIC images work on macOS only.
+
 ## Movie mode
 
 Pick it from the menu, or run `asciireel clip.mp4 --movie --audio` (leave out `--audio` for silence). Sound uses `ffplay`, part of ffmpeg.

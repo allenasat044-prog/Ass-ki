@@ -6,6 +6,7 @@ import { STILL, imageToAscii } from '../src/image.js';
 import { PRESETS } from '../src/quality.js';
 import { select } from '../src/menu.js';
 import { playVideo } from '../src/video.js';
+import { ffmpegHint } from '../src/platform.js';
 import { exportAscii } from '../src/export.js';
 
 const usage = `Usage: asciireel <file> [-q low|medium|high] [-o out.txt|png|jpg|gif]
@@ -117,7 +118,7 @@ try {
     await playVideo(input, { size, width, maxRows, color, mode, ramp, loop: !values.once, audio, signal: controller.signal });
   }
 } catch (err) {
-  const message = err.code === 'ENOENT' ? 'ffmpeg not found. Install it with: brew install ffmpeg' : err.message;
+  const message = err.code === 'ENOENT' ? `ffmpeg not found. Install it with: ${ffmpegHint()}` : err.message;
   console.error(`asciireel: ${message}\n${usage}`);
   process.exit(1);
 }
