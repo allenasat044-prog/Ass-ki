@@ -2,6 +2,7 @@ import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { render } from './render.js';
+import { startAudio } from './audio.js';
 
 const run = promisify(execFile);
 
@@ -28,7 +29,7 @@ export function fit(width, height, maxCols, maxRows = Infinity) {
   return { cols, rows: Math.max(1, Math.round(cols * ratio)) };
 }
 
-async function playOnce(input, { cols, rows, fps, color, mode, ramp, signal }) {
+async function playOnce(input, { cols, rows, fps, color, mode, ramp, audio, onNoAudio, signal }) {
   const ff = spawn('ffmpeg', [
     '-v', 'error', '-nostdin', '-i', input,
     '-vf', `fps=${fps},scale=${cols}:${rows * (mode === 'half' ? 2 : 1)}:flags=lanczos`,
@@ -47,13 +48,17 @@ async function playOnce(input, { cols, rows, fps, color, mode, ramp, signal }) {
   let pending = Buffer.alloc(0);
   let index = 0;
   let start;
+  let stopAudio;
   try {
     for await (const chunk of ff.stdout) {
       pending = Buffer.concat([pending, chunk]);
       while (pending.length >= size && !signal?.aborted) {
         const frame = pending.subarray(0, size);
         pending = pending.subarray(size);
-        start ??= performance.now();
+        if (start === undefined) {
+          if (audio) stopAudio = startAudio(input, onNoAudio);
+          start = performance.now();
+        }
         const wait = start + (index++ * 1000) / fps - performance.now();
         if (wait < -1000 / fps) continue; // running late: skip this frame
         if (wait > 0) await sleep(wait);
@@ -64,20 +69,24 @@ async function playOnce(input, { cols, rows, fps, color, mode, ramp, signal }) {
     const code = await closed;
     if (code && !signal?.aborted) throw new Error(errors.trim() || 'ffmpeg failed');
   } finally {
+    stopAudio?.();
     stop();
     signal?.removeEventListener('abort', stop);
   }
 }
 
-export async function playVideo(input, { width, maxRows, color = true, mode = 'ascii', ramp, loop = true, signal } = {}) {
+export async function playVideo(input, { width, maxRows, color = true, mode = 'ascii', ramp, loop = true, audio = false, signal } = {}) {
   const info = await probe(input);
   const grid = fit(info.width, info.height, width, maxRows);
+  let noAudio = false;
+  const onNoAudio = () => (noAudio = true);
   process.stdout.write('\x1b[?25l\x1b[2J');
   try {
     do {
-      await playOnce(input, { ...grid, fps: info.fps, color, mode, ramp, signal });
+      await playOnce(input, { ...grid, fps: info.fps, color, mode, ramp, audio, onNoAudio, signal });
     } while (loop && !signal?.aborted);
   } finally {
     process.stdout.write('\x1b[0m\x1b[?25h\n');
+    if (noAudio) console.error('No sound: ffplay was not found.');
   }
 }

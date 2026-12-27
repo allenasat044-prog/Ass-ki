@@ -9,7 +9,8 @@ import { playVideo } from '../src/video.js';
 import { exportAscii } from '../src/export.js';
 
 const usage = `Usage: asciireel <file> [-q low|medium|high] [-o out.txt|png|jpg|gif]
-       [-w columns] [--seconds 10] [--no-color] [--once]`;
+       [-w columns] [--seconds 10]
+       [--movie] [--audio] [--no-color] [--once]`;
 
 function freeName(input, ext) {
   const base = `${parse(input).name}-ascii`;
@@ -28,6 +29,8 @@ try {
       seconds: { type: 'string' },
       'no-color': { type: 'boolean' },
       once: { type: 'boolean' },
+      movie: { type: 'boolean' },
+      audio: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -42,7 +45,10 @@ try {
   const interactive = process.stdin.isTTY && process.stdout.isTTY;
   const names = Object.keys(PRESETS).filter((n) => color || PRESETS[n].mode !== 'half');
 
-  let { quality, output } = values;
+  let { quality, output, movie = false, audio = false } = values;
+  const isVideo = !still && !/\.gif$/i.test(input);
+  if ((movie || audio) && !isVideo) throw new Error('Movie mode and audio need a video file');
+  if ((movie || audio) && output) throw new Error('Movie mode has no saving. Remove -o.');
   const asked = !quality && interactive;
   if (asked) {
     quality = await select('Choose quality', names.map((n) => ({ value: n, label: PRESETS[n].label })), 1);
@@ -51,16 +57,27 @@ try {
   quality ??= 'medium';
   if (!names.includes(quality)) throw new Error(`Quality must be ${names.join(', ')}`);
 
-  if (asked && !output) {
+  if (asked && !output && !movie && !audio) {
     const choice = await select('What do you want to do?', [
       { value: 'show', label: still ? 'Show in terminal' : 'Play in terminal' },
+      ...(isVideo ? [{ value: 'movie', label: 'Movie mode' }] : []),
       { value: 'txt', label: 'Save as text (.txt)' },
       { value: 'png', label: 'Save as PNG' },
       { value: 'jpg', label: 'Save as JPG' },
       ...(still ? [] : [{ value: 'gif', label: 'Save as animated GIF' }]),
     ]);
     if (!choice) process.exit(0);
-    if (choice !== 'show') output = freeName(input, choice);
+    if (choice === 'movie') movie = true;
+    else if (choice !== 'show') output = freeName(input, choice);
+  }
+
+  if (movie && !values.audio && interactive) {
+    const sound = await select('Movie mode sound', [
+      { value: 'on', label: 'Audio on' },
+      { value: 'off', label: 'Audio off' },
+    ]);
+    if (!sound) process.exit(0);
+    audio = sound === 'on';
   }
 
   const { mode, ramp, maxWidth } = PRESETS[quality];
@@ -81,7 +98,7 @@ try {
     const controller = new AbortController();
     process.once('SIGINT', () => controller.abort());
     const maxRows = process.stdout.rows ? process.stdout.rows - 1 : undefined;
-    await playVideo(input, { width, maxRows, color, mode, ramp, loop: !values.once, signal: controller.signal });
+    await playVideo(input, { width, maxRows, color, mode, ramp, loop: !values.once, audio, signal: controller.signal });
   }
 } catch (err) {
   const message = err.code === 'ENOENT' ? 'ffmpeg not found. Install it with: brew install ffmpeg' : err.message;

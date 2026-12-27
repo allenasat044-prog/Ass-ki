@@ -13,6 +13,10 @@ Options: `-w <columns>`, `--no-color`, `--once` (videos loop by default), `-q lo
 
 Roadmap: richer render modes, export, webcam, browser demo.
 
+## Movie mode
+
+Pick it from the menu, or run `asciireel clip.mp4 --movie --audio` (leave out `--audio` for silence). Sound uses `ffplay`, part of ffmpeg.
+
 ## Saving
 
 `asciireel photo.jpg -o art.png` or `asciireel clip.mp4 -o art.gif` (first 10 s, change with `--seconds`). Formats: txt, png, jpg, gif.
