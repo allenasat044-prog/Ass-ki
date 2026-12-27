@@ -75,17 +75,25 @@ async function playOnce(input, { cols, rows, fps, color, mode, ramp, audio, onNo
   }
 }
 
-export async function playVideo(input, { width, maxRows, color = true, mode = 'ascii', ramp, loop = true, audio = false, signal } = {}) {
+export async function playVideo(input, { width, maxRows, size, color = true, mode = 'ascii', ramp, loop = true, audio = false, signal } = {}) {
   const info = await probe(input);
-  const grid = fit(info.width, info.height, width, maxRows);
   let noAudio = false;
   const onNoAudio = () => (noAudio = true);
   process.stdout.write('\x1b[?25l\x1b[2J');
+  let resized;
+  const onResize = () => resized.abort();
+  if (size) process.stdout.on('resize', onResize);
   try {
     do {
-      await playOnce(input, { ...grid, fps: info.fps, color, mode, ramp, audio, onNoAudio, signal });
-    } while (loop && !signal?.aborted);
+      resized = new AbortController();
+      const now = size?.() ?? { width, maxRows };
+      const grid = fit(info.width, info.height, now.width, now.maxRows);
+      process.stdout.write('\x1b[0m\x1b[2J');
+      const either = signal ? AbortSignal.any([signal, resized.signal]) : resized.signal;
+      await playOnce(input, { ...grid, fps: info.fps, color, mode, ramp, audio, onNoAudio, signal: either });
+    } while ((loop || resized.signal.aborted) && !signal?.aborted);
   } finally {
+    process.stdout.off('resize', onResize);
     process.stdout.write('\x1b[0m\x1b[?25h\n');
     if (noAudio) console.error('No sound: ffplay was not found.');
   }

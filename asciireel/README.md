@@ -17,6 +17,10 @@ Roadmap: richer render modes, export, webcam, browser demo.
 
 Pick it from the menu, or run `asciireel clip.mp4 --movie --audio` (leave out `--audio` for silence). Sound uses `ffplay`, part of ffmpeg.
 
+## Resolution
+
+Saved files: `-r normal|high|ultra` (100, 200 or 300 characters wide). On screen, zoom out with Cmd - for more detail.
+
 ## Saving
 
 `asciireel photo.jpg -o art.png` or `asciireel clip.mp4 -o art.gif` (first 10 s, change with `--seconds`). Formats: txt, png, jpg, gif.

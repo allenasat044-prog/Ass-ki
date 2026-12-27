@@ -10,7 +10,10 @@ import { exportAscii } from '../src/export.js';
 
 const usage = `Usage: asciireel <file> [-q low|medium|high] [-o out.txt|png|jpg|gif]
        [-w columns] [--seconds 10]
-       [--movie] [--audio] [--no-color] [--once]`;
+       [--movie] [--audio]
+       [-r normal|high|ultra] [--no-color] [--once]`;
+
+const RESOLUTIONS = { normal: 100, high: 200, ultra: 300 }; // columns in saved files
 
 function freeName(input, ext) {
   const base = `${parse(input).name}-ascii`;
@@ -27,6 +30,7 @@ try {
       quality: { type: 'string', short: 'q' },
       output: { type: 'string', short: 'o' },
       seconds: { type: 'string' },
+      resolution: { type: 'string', short: 'r' },
       'no-color': { type: 'boolean' },
       once: { type: 'boolean' },
       movie: { type: 'boolean' },
@@ -81,7 +85,14 @@ try {
   }
 
   const { mode, ramp, maxWidth } = PRESETS[quality];
-  const fallback = output ? (maxWidth ?? 100) : Math.min(process.stdout.columns || 80, maxWidth ?? Infinity);
+  let { resolution } = values;
+  if (resolution && !output) throw new Error('Resolution is for saved files. On screen, shrink the font for more detail.');
+  if (asked && output && !resolution && !values.width) {
+    resolution = await select('Resolution', Object.entries(RESOLUTIONS).map(([value, n]) => ({ value, label: `${value} (${n} characters wide)` })), 1);
+    if (!resolution) process.exit(0);
+  }
+  if (resolution && !Object.hasOwn(RESOLUTIONS, resolution)) throw new Error('Resolution must be normal, high or ultra');
+  const fallback = output ? (RESOLUTIONS[resolution] ?? maxWidth ?? 100) : Math.min(process.stdout.columns || 80, maxWidth ?? Infinity);
   const width = Number(values.width ?? fallback);
   if (!Number.isInteger(width) || width < 1 || width > 1000) {
     throw new Error('Width must be a whole number from 1 to 1000');
@@ -98,7 +109,12 @@ try {
     const controller = new AbortController();
     process.once('SIGINT', () => controller.abort());
     const maxRows = process.stdout.rows ? process.stdout.rows - 1 : undefined;
-    await playVideo(input, { width, maxRows, color, mode, ramp, loop: !values.once, audio, signal: controller.signal });
+    // Without -w, the picture follows the window size, including font zoom.
+    const size = values.width ? undefined : () => ({
+      width: Math.min(process.stdout.columns || 80, maxWidth ?? Infinity),
+      maxRows: process.stdout.rows ? process.stdout.rows - 1 : undefined,
+    });
+    await playVideo(input, { size, width, maxRows, color, mode, ramp, loop: !values.once, audio, signal: controller.signal });
   }
 } catch (err) {
   const message = err.code === 'ENOENT' ? 'ffmpeg not found. Install it with: brew install ffmpeg' : err.message;
